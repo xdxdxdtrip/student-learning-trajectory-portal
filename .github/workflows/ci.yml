@@ -1,0 +1,56 @@
+name: CI — Проверка качества кода и автотесты
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  lint-and-test:
+    name: Линтинг (Ruff) и тесты (Pytest + PostgreSQL)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: trajectory_test_db
+          POSTGRES_USER: trajectory_test_user
+          POSTGRES_PASSWORD: trajectory_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U trajectory_test_user -d trajectory_test_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Получение исходного кода
+        uses: actions/checkout@v4
+
+      - name: Установка Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Установка зависимостей
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Проверка стиля и качества кода (ruff check)
+        run: ruff check app tests
+
+      - name: Проверка форматирования кода (ruff format --check)
+        run: ruff format --check app tests
+
+      - name: Запуск автоматизированных тестов (pytest)
+        env:
+          DATABASE_URL: postgresql+psycopg2://trajectory_test_user:trajectory_test_password@localhost:5432/trajectory_test_db
+          TEST_DATABASE_URL: postgresql+psycopg2://trajectory_test_user:trajectory_test_password@localhost:5432/trajectory_test_db
+          SECRET_KEY: ci_test_secret_key_that_is_at_least_32_characters_long
+          APP_ENV: test
+        run: pytest -v

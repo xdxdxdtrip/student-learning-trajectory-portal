@@ -1,0 +1,323 @@
+{
+  "info": {
+    "_postman_id": "a7f32910-63f1-462c-9b24-1c2e83c10001",
+    "name": "Student Learning Trajectory Portal API",
+    "description": "Коллекция Postman для проверки REST API проекта «Система управления индивидуальной учебной траекторией студента». Используйте совместно с окружением local.postman_environment.json.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. Проверка сервиса (Health)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Сервис и БД доступны (HTTP 200)', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.status).to.eql('ok');",
+              "  pm.expect(body.database).to.eql('connected');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Вход администратора",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Администратор успешно вошёл', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.environment.set('admin_token', body.access_token);",
+              "  pm.expect(body.user.role).to.eql('admin');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Загрузка демо-дисциплин (Админ)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+        "url": "{{base_url}}/api/courses/seed-demo"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Демо-дисциплины загружены', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().total_courses).to.be.above(0);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Добавление дисциплины вручную (Админ)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"CS-599\",\n  \"title\": \"Инженерия надёжности программных систем\",\n  \"category\": \"Программная инженерия\",\n  \"credits\": 4,\n  \"description\": \"Мониторинг, SLA/SLO и отказоустойчивое проектирование.\"\n}"
+        },
+        "url": "{{base_url}}/api/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Дисциплина создана (201) или уже существует (409)', function () {",
+              "  pm.expect([201, 409]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Регистрация студента (Артур Душманов)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"full_name\": \"Артур Душманов\",\n  \"email\": \"{{student_email}}\",\n  \"password\": \"{{student_password}}\",\n  \"confirm_password\": \"{{student_password}}\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/register"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Студент зарегистрирован (201) или уже существует (409)', function () {",
+              "  pm.expect([201, 409]).to.include(pm.response.code);",
+              "  if (pm.response.code === 201) {",
+              "    pm.environment.set('student_id', pm.response.json().id);",
+              "  }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Вход студента",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{student_email}}\",\n  \"password\": \"{{student_password}}\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Студент успешно авторизован', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.environment.set('student_token', body.access_token);",
+              "  pm.environment.set('student_id', body.user.id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Просмотр каталога дисциплин (Студент)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }],
+        "url": "{{base_url}}/api/courses?search=Технология"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Поиск по каталогу возвращает дисциплины', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const list = pm.response.json();",
+              "  pm.expect(list.length).to.be.above(0);",
+              "  pm.environment.set('course_id', list[0].id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Добавление дисциплины в учебный план (Студент)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{student_token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"course_id\": {{course_id}},\n  \"semester_id\": 1\n}"
+        },
+        "url": "{{base_url}}/api/study-plan"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Дисциплина добавлена (201) или уже в плане (409)', function () {",
+              "  pm.expect([201, 409]).to.include(pm.response.code);",
+              "  if (pm.response.code === 201) {",
+              "    pm.environment.set('plan_item_id', pm.response.json().id);",
+              "  }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Просмотр учебного плана (Студент)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }],
+        "url": "{{base_url}}/api/study-plan"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Учебный план получен', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const items = pm.response.json();",
+              "  pm.expect(items.length).to.be.above(0);",
+              "  pm.environment.set('plan_item_id', items[0].id);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Выставление оценки (Администратор)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"score\": 86,\n  \"comment\": \"Успешная защита курсового проекта\"\n}"
+        },
+        "url": "{{base_url}}/api/grades/{{plan_item_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Оценка выставлена и статус пересчитан', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.grade.score).to.eql(86);",
+              "  pm.expect(body.status).to.eql('passed');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Получение статистики успеваемости (Студент)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }],
+        "url": "{{base_url}}/api/analytics/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Аналитика и кредиты рассчитаны', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.earned_credits).to.be.above(0);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Получение рекомендаций дисциплин (Студент)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }],
+        "url": "{{base_url}}/api/recommendations/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Рекомендации сформированы', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().recommendations).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    }
+  ]
+}

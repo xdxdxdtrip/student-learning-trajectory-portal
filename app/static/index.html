@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Образовательный портал для формирования и контроля индивидуальной учебной траектории студента.">
+  <title>Учебная траектория — Образовательный портал</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+  <!-- Область уведомлений (тосты) -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Экран авторизации и регистрации -->
+  <main id="auth-screen" class="auth-screen">
+    <div class="auth-layout">
+      <section class="auth-intro">
+        <div class="brand-mark">
+          <span class="brand-icon" aria-hidden="true">УТ</span>
+          <div>
+            <div class="brand-name">Учебная траектория</div>
+            <div class="brand-subtitle">Университетский портал</div>
+          </div>
+        </div>
+        <h1>Управление индивидуальной учебной траекторией студента</h1>
+        <p class="auth-lead">
+          Формируйте персональный учебный план по семестрам, контролируйте запланированные и полученные кредиты, отслеживайте оценки и получайте прозрачные рекомендации по выбору дисциплин.
+        </p>
+        <ul class="auth-features">
+          <li>
+            <strong>Индивидуальный план</strong>
+            <span>Выбор дисциплин из каталога по семестрам без дублирования</span>
+          </li>
+          <li>
+            <strong>Контроль успеваемости</strong>
+            <span>Автоматический подсчёт кредитов, среднего балла и задолженностей</span>
+          </li>
+          <li>
+            <strong>Ролевой доступ</strong>
+            <span>Личные кабинеты студента, преподавателя и администратора</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="auth-card" aria-label="Вход и регистрация">
+        <div class="auth-tabs" role="tablist">
+          <button id="tab-login" class="auth-tab active" role="tab" aria-selected="true" type="button">
+            Вход в систему
+          </button>
+          <button id="tab-register" class="auth-tab" role="tab" aria-selected="false" type="button">
+            Регистрация
+          </button>
+        </div>
+
+        <div id="auth-alert" class="alert hidden" role="alert"></div>
+
+        <!-- Форма входа -->
+        <form id="login-form" class="auth-form" novalidate>
+          <div class="form-group">
+            <label for="login-email">Электронная почта</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              placeholder="artur.dushmanov@university.edu"
+              required
+            >
+          </div>
+          <div class="form-group">
+            <label for="login-password">Пароль</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Введите пароль"
+              required
+            >
+          </div>
+          <button id="login-submit" class="btn btn-primary btn-full" type="submit">
+            Войти в личный кабинет
+          </button>
+          <p class="auth-footnote">
+            Нет аккаунта? <button id="switch-to-register" class="link-btn" type="button">Зарегистрируйтесь как студент</button>
+          </p>
+        </form>
+
+        <!-- Форма регистрации -->
+        <form id="register-form" class="auth-form hidden" novalidate>
+          <div class="form-group">
+            <label for="reg-full-name">Имя и фамилия</label>
+            <input
+              id="reg-full-name"
+              name="full_name"
+              type="text"
+              autocomplete="name"
+              placeholder="Артур Душманов"
+              required
+            >
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Электронная почта</label>
+            <input
+              id="reg-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              placeholder="artur.dushmanov@university.edu"
+              required
+            >
+          </div>
+          <div class="form-group">
+            <label for="reg-password">Пароль</label>
+            <input
+              id="reg-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Минимум 8 символов"
+              minlength="8"
+              required
+            >
+            <span class="field-hint">Не менее 8 символов</span>
+          </div>
+          <div class="form-group">
+            <label for="reg-confirm-password">Повтор пароля</label>
+            <input
+              id="reg-confirm-password"
+              name="confirm_password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Повторите пароль"
+              minlength="8"
+              required
+            >
+          </div>
+          <button id="register-submit" class="btn btn-primary btn-full" type="submit">
+            Создать аккаунт студента
+          </button>
+          <p class="auth-footnote">
+            Самостоятельная регистрация создаёт учётную запись с ролью «Студент». Роль преподавателя назначается администратором.
+          </p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- Основное рабочее пространство портала -->
+  <div id="portal-shell" class="portal-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Навигация по порталу">
+      <div class="sidebar-header">
+        <div class="brand-mark compact">
+          <span class="brand-icon" aria-hidden="true">УТ</span>
+          <div>
+            <div class="brand-name">Учебная траектория</div>
+            <div class="brand-subtitle">Портал ВТиПО</div>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="icon-btn mobile-only" type="button" aria-label="Закрыть меню">
+          ✕
+        </button>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div id="user-avatar" class="user-avatar">АД</div>
+          <div class="user-meta">
+            <div id="user-full-name" class="user-name">Пользователь</div>
+            <div id="user-role-badge" class="role-pill">Роль</div>
+          </div>
+        </div>
+        <div class="sidebar-footer-actions">
+          <a href="/docs" target="_blank" rel="noopener" class="btn btn-ghost btn-sm btn-full">
+            Swagger API (/docs)
+          </a>
+          <button id="logout-btn" class="btn btn-outline btn-sm btn-full" type="button">
+            Выйти из аккаунта
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="open-sidebar-btn" class="icon-btn mobile-only" type="button" aria-label="Открыть меню">
+            ☰
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">Личный кабинет</h1>
+            <p id="page-subtitle" class="page-subtitle"></p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="topbar-email" class="topbar-email"></span>
+        </div>
+      </header>
+
+      <main id="page-content" class="page-content"></main>
+    </div>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/chart.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
