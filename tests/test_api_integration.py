@@ -45,8 +45,8 @@ def test_02_register_duplicate_email_and_validation_errors(client: TestClient) -
     mismatch = client.post(
         "/api/auth/register",
         json={
-            "full_name": "Иван Иванов",
-            "email": "ivan@university.edu",
+            "full_name": "Тимур Алимов",
+            "email": "timur@university.edu",
             "password": "Password123!",
             "confirm_password": "DifferentPassword!",
         },
@@ -57,8 +57,8 @@ def test_02_register_duplicate_email_and_validation_errors(client: TestClient) -
     short_pwd = client.post(
         "/api/auth/register",
         json={
-            "full_name": "Иван Иванов",
-            "email": "ivan2@university.edu",
+            "full_name": "Тимур Алимов",
+            "email": "timur2@university.edu",
             "password": "short",
             "confirm_password": "short",
         },
@@ -221,7 +221,7 @@ def test_09_10_teacher_grading_student_forbidden_and_delete_locked_after_grade(
     )
     teacher, teacher_headers = create_user_with_role(
         db_session,
-        full_name="Доцент Смирнов",
+        full_name="Доцент Касымов",
         email="teacher@university.edu",
         password="Password123!",
         role_code="teacher",
@@ -448,8 +448,8 @@ def test_15_admin_role_assignment_and_teacher_student_binding(client: TestClient
     )
     future_teacher, teacher_headers = create_user_with_role(
         db_session,
-        full_name="Елена Смирнова",
-        email="elena@university.edu",
+        full_name="Айгерим Серикова",
+        email="aigerim@university.edu",
         password="Password123!",
         role_code="student",
     )

@@ -1,129 +1,129 @@
-# Этап 3. Проектирование системы и базы данных
+# 3-кезең. Жүйені және деректер қорын жобалау
 
-## 1. Архитектурное решение
+## 1. Архитектуралық шешім
 
-Система построена по классической **трёхуровневой клиент-серверной архитектуре** с чётким разделением ответственности:
+Жүйе жауапкершілігі нақты бөлінген **үш деңгейлі клиент-серверлік архитектура** бойынша жобаланды:
 
-1. **Уровень представления (Frontend):** одностраничный адаптивный веб-интерфейс на чистых `HTML5`, `CSS3` и `JavaScript (ES6+)`, отдаваемый сервером FastAPI как статические файлы (`/` и `/static/*`). Взаимодействие с сервером идёт исключительно через REST API по JSON.
-2. **Уровень приложений и бизнес-логики (Backend — FastAPI):**
-   - `app/api/routes/` — тонкий слой HTTP-маршрутов, валидация входных данных через Pydantic v2 и проверка прав доступа (RBAC) через зависимости (`app/api/deps.py`);
-   - `app/services/` — изолированный слой бизнес-логики (расчёт кредитов, среднего балла, статусов, задолженностей и rule-based рекомендаций);
-   - `app/core/` — конфигурация из переменных окружения, подключение к PostgreSQL, утилиты `bcrypt`/`PyJWT` и глобальные обработчики ошибок на русском языке.
-3. **Уровень хранения данных (Database — PostgreSQL 16):** реляционная СУБД со строгими внешними ключами, ограничениями целостности (`UNIQUE`, `CHECK`) и постоянным томом Docker (`postgres_data`).
+1. **Көрсету деңгейі (Frontend):** таза `HTML5`, `CSS3` және `JavaScript (ES6+)` негізіндегі адаптивті веб-интерфейс. Серверлік FastAPI қосымшасы оны статикалық файлдар ретінде (`/` және `/static/*`) таратады, ал барлық деректер алмасуы JSON форматындағы REST API арқылы орындалады.
+2. **Қолданбалы логика деңгейі (Backend — FastAPI):**
+   - `app/api/routes/` — HTTP-маршруттар, Pydantic v2 валидациясы және `app/api/deps.py` арқылы рөлдік қолжетімділікті (RBAC) тексеру;
+   - `app/services/` — оқшауланған бизнес-логика қабаты (кредиттерді, орташа балды, статустарды, академиялық қарыздарды және ережелік ұсыныстарды есептеу);
+   - `app/core/` — `.env` баптаулары, PostgreSQL қосылымы, `bcrypt`/`PyJWT` қауіпсіздік утилиталары және қателерді бірыңғай өңдеу.
+3. **Деректерді сақтау деңгейі (Database — PostgreSQL 16):** сыртқы кілттері, бірегейлік (`UNIQUE`) және мән ауқымы (`CHECK`) шектеулері бар реляциялық деректер қоры. Деректер Docker `postgres_data` тұрақты томында сақталады.
 
-### Обоснование выбора механизма авторизации (JWT)
-Для авторизации выбран **JWT (JSON Web Token, алгоритм HS256)** в заголовке `Authorization: Bearer <token>`:
-- **Stateless-природа:** удобно работает как для веб-интерфейса, так и для внешних клиентов (Postman, Swagger UI `/docs`, мобильные приложения).
-- **Актуальность прав доступа:** несмотря на наличие поля `role` в payload токена, сервер на каждом защищённом запросе загружает актуальную запись пользователя и его текущую роль из PostgreSQL. Благодаря этому изменение роли администратором вступает в силу немедленно, без ожидания истечения токена.
-- **Ограниченный срок жизни (`exp`):** по умолчанию токен действует 120 минут (настраивается через `ACCESS_TOKEN_EXPIRE_MINUTES`).
+### Авторизация механизмін таңдау негіздемесі (JWT)
+Авторизация үшін `Authorization: Bearer <token>` тақырыбымен берілетін **JWT (JSON Web Token, HS256 алгоритмі)** таңдалды:
+- **Stateless тәсіл:** веб-браузермен де, Postman және Swagger UI (`/docs`) сияқты сыртқы клиенттермен де ыңғайлы үйлеседі.
+- **Рөлдің өзектілігін сақтау:** әрбір қорғалған сұрауда сервер JWT-дан пайдаланушының `sub` идентификаторын алып, оның ағымдағы рөлін PostgreSQL базасынан қайта оқиды. Осының арқасында әкімші рөлді өзгерткен сәтте жаңа құқықтар бірден күшіне енеді.
+- **Шектелген әрекет мерзімі (`exp`):** әдепкі бойынша токен 120 минутқа жарамды (`ACCESS_TOKEN_EXPIRE_MINUTES`).
 
-### Модель разграничения доступа преподавателей к студентам
-В системе реализована **явная таблица закреплений `teacher_students` (`teacher_id`, `student_id`)**:
-- администратор в панели управления закрепляет конкретных студентов за преподавателем;
-- преподаватель видит в списке и может оценивать **только закреплённых за ним студентов**;
-- при попытке открыть учебный план или выставить оценку незакреплённому студенту сервер возвращает `HTTP 403 Forbidden`.
+### Оқытушылардың студенттерге қолжетімділігін шектеу моделі
+Жүйеде **`teacher_students` (`teacher_id`, `student_id`) бекіту кестесі** іске асырылған:
+- әкімші панель арқылы нақты студенттерді оқытушыға бекітеді;
+- оқытушы тізімде тек өзіне бекітілген студенттерді көреді және соларға ғана баға қоя алады;
+- бекітілмеген студенттің дерегіне жүгіну әрекеті `HTTP 403 Forbidden` жауабымен тоқтатылады.
 
-> **Пояснение для учебного прототипа:** в реальной информационной системе крупного вуза доступ преподавателя обычно определяется более сложной цепочкой сущностей «Преподаватель → Назначенный поток/дисциплина в семестре → Академическая группа → Студент». В данном учебном прототипе выбрана упрощённая, но строгая модель прямого закрепления `teacher_students`, которая гарантирует реальное разграничение доступа на уровне сервера и БД, оставаясь понятной для демонстрации на защите.
+> **Оқу прототипіне түсіндірме:** нақты ірі университетте оқытушының қолжетімділігі «Оқытушы → Семестрдегі пән ағымы → Академиялық топ → Студент» тізбегі арқылы анықталады. Бұл оқу прототипінде деректер қоры мен сервер деңгейінде нақты оқшаулауды қамтамасыз ететін, әрі қорғауда көрнекі көрсетілетін `teacher_students` тікелей бекіту моделі таңдалды.
 
 ---
 
-## 2. Проектирование базы данных PostgreSQL
+## 2. PostgreSQL деректер қорын жобалау
 
-Реляционная схема включает **7 таблиц** (полный SQL-скрипт находится в файле [`db/schema.sql`](../db/schema.sql)).
+Реляциялық схема **7 кестеден** тұрады (толық SQL DDL скрипті [`db/schema.sql`](../db/schema.sql) файлында орналасқан).
 
-### Почему `study_plan_items` и `grades` разделены, а не объединены в одну таблицу?
-- Запись в `study_plan_items` создаёт **студент**, когда выбирает дисциплину и семестр.
-- Запись в `grades` (связь `1:1` через `UNIQUE(study_plan_item_id)`) создаёт **преподаватель или администратор** при выставлении оценки.
-- Такое разделение обеспечивает:
-  1. чёткое разграничение ответственности между планированием и оцениванием;
-  2. хранение метаданных оценивания (`graded_by_id`, `comment`, `updated_at`) без лишних `NULL`-полей у неоценённых дисциплин;
-  3. наглядную проверку правила «нельзя удалить дисциплину из плана, если в `grades` уже есть связанная запись».
+### Неліктен `study_plan_items` және `grades` кестелері бөлек жобаланды?
+- `study_plan_items` жазбасын **студент** пән мен семестр таңдаған кезде құрады.
+- `grades` жазбасын (`UNIQUE(study_plan_item_id)` арқылы `1:1` байланыс) **оқытушы немесе әкімші** баға қойғанда құрады.
+- Бұлай бөлу:
+  1. жоспарлау мен бағалау жауапкершілігін нақты ажыратады;
+  2. бағаланбаған пәндерде артық `NULL` өрістерінсіз бағалау метадеректерін (`graded_by_id`, `comment`, `updated_at`) сақтауға мүмкіндік береді;
+  3. «бағасы бар пәнді студент өшіре алмайды» деген ережені сенімді тексеруді жеңілдетеді.
 
-### Подробное описание таблиц
+### Кестелердің толық сипаттамасы
 
-#### 1. `roles` — Справочник ролей
-| Поле | Тип PostgreSQL | Ключи и ограничения | Назначение |
+#### 1. `roles` — Пайдаланушы рөлдерінің анықтамалығы
+| Өріс | PostgreSQL типі | Кілттер мен шектеулер | Мақсаты |
 | --- | --- | --- | --- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Идентификатор роли |
-| `code` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE` | Системный код (`student`, `teacher`, `admin`) |
-| `name` | `VARCHAR(64)` | `NOT NULL` | Отображаемое название на русском |
-| `description` | `VARCHAR(255)` | `NOT NULL`, `DEFAULT ''` | Краткое описание прав |
+| `id` | `SERIAL` | `PRIMARY KEY` | Рөл идентификаторы |
+| `code` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE` | Жүйелік код (`student`, `teacher`, `admin`) |
+| `name` | `VARCHAR(64)` | `NOT NULL` | Рөлдің атауы |
+| `description` | `VARCHAR(255)` | `NOT NULL`, `DEFAULT ''` | Құқықтардың қысқаша сипаттамасы |
 
-#### 2. `users` — Пользователи системы
-| Поле | Тип PostgreSQL | Ключи и ограничения | Назначение |
+#### 2. `users` — Жүйе пайдаланушылары
+| Өріс | PostgreSQL типі | Кілттер мен шектеулер | Мақсаты |
 | --- | --- | --- | --- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Идентификатор пользователя |
-| `full_name` | `VARCHAR(150)` | `NOT NULL` | Имя и фамилия |
-| `email` | `VARCHAR(255)` | `NOT NULL`, `UNIQUE`, индекс | Уникальный адрес электронной почты |
-| `password_hash` | `VARCHAR(255)` | `NOT NULL` | Хеш пароля (`bcrypt`) |
-| `role_id` | `INTEGER` | `NOT NULL`, `FK -> roles(id)` (`ON DELETE RESTRICT`) | Текущая роль пользователя |
-| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Дата и время регистрации |
+| `id` | `SERIAL` | `PRIMARY KEY` | Пайдаланушы идентификаторы |
+| `full_name` | `VARCHAR(150)` | `NOT NULL` | Аты-жөні |
+| `email` | `VARCHAR(255)` | `NOT NULL`, `UNIQUE`, индекс | Бірегей электрондық пошта |
+| `password_hash` | `VARCHAR(255)` | `NOT NULL` | Құпиясөздің `bcrypt` хеші |
+| `role_id` | `INTEGER` | `NOT NULL`, `FK -> roles(id)` (`ON DELETE RESTRICT`) | Пайдаланушының ағымдағы рөлі |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Тіркелген уақыты |
 
-#### 3. `teacher_students` — Закрепление студентов за преподавателями
-| Поле | Тип PostgreSQL | Ключи и ограничения | Назначение |
+#### 3. `teacher_students` — Студенттерді оқытушыларға бекіту
+| Өріс | PostgreSQL типі | Кілттер мен шектеулер | Мақсаты |
 | --- | --- | --- | --- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Идентификатор закрепления |
-| `teacher_id` | `INTEGER` | `NOT NULL`, `FK -> users(id)` (`ON DELETE CASCADE`) | Преподаватель |
+| `id` | `SERIAL` | `PRIMARY KEY` | Бекіту идентификаторы |
+| `teacher_id` | `INTEGER` | `NOT NULL`, `FK -> users(id)` (`ON DELETE CASCADE`) | Оқытушы |
 | `student_id` | `INTEGER` | `NOT NULL`, `FK -> users(id)` (`ON DELETE CASCADE`) | Студент |
-| `assigned_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Дата закрепления |
-| *Ограничения* | — | `UNIQUE(teacher_id, student_id)`, `CHECK(teacher_id <> student_id)` | Защита от дублей и самозакрепления |
+| `assigned_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Бекітілген уақыты |
+| *Шектеулер* | — | `UNIQUE(teacher_id, student_id)`, `CHECK(teacher_id <> student_id)` | Қайталанудан және өзін-өзі бекітуден қорғау |
 
-#### 4. `semesters` — Справочник семестров
-| Поле | Тип PostgreSQL | Ключи и ограничения | Назначение |
+#### 4. `semesters` — Оқу семестрлері
+| Өріс | PostgreSQL типі | Кілттер мен шектеулер | Мақсаты |
 | --- | --- | --- | --- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Идентификатор семестра |
-| `number` | `INTEGER` | `NOT NULL`, `UNIQUE`, `CHECK(number BETWEEN 1 AND 12)` | Порядковый номер семестра |
-| `title` | `VARCHAR(64)` | `NOT NULL` | Название (`1 семестр`, `2 семестр`, ...) |
-| `academic_year` | `VARCHAR(32)` | `NOT NULL`, `DEFAULT ''` | Пояснение (`1 курс, осенний`) |
+| `id` | `SERIAL` | `PRIMARY KEY` | Семестр идентификаторы |
+| `number` | `INTEGER` | `NOT NULL`, `UNIQUE`, `CHECK(number BETWEEN 1 AND 12)` | Семестр нөмірі |
+| `title` | `VARCHAR(64)` | `NOT NULL` | Атауы (`1 семестр`, `2 семестр`, ...) |
+| `academic_year` | `VARCHAR(32)` | `NOT NULL`, `DEFAULT ''` | Оқу кезеңінің түсіндірмесі |
 
-#### 5. `courses` — Каталог учебных дисциплин
-| Поле | Тип PostgreSQL | Ключи и ограничения | Назначение |
+#### 5. `courses` — Оқу пәндерінің каталогы
+| Өріс | PostgreSQL типі | Кілттер мен шектеулер | Мақсаты |
 | --- | --- | --- | --- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Идентификатор дисциплины |
-| `code` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE` | Код дисциплины (например, `SE-501`) |
-| `title` | `VARCHAR(200)` | `NOT NULL`, индекс | Название дисциплины |
-| `category` | `VARCHAR(100)` | `NOT NULL`, индекс | Тематическая категория |
-| `credits` | `INTEGER` | `NOT NULL`, `CHECK(credits BETWEEN 1 AND 15)` | Трудоёмкость в кредитах |
-| `description` | `TEXT` | `NOT NULL`, `DEFAULT ''` | Краткое описание курса |
-| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Дата добавления в каталог |
+| `id` | `SERIAL` | `PRIMARY KEY` | Пән идентификаторы |
+| `code` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE` | Пән коды (мысалы, `SE-501`) |
+| `title` | `VARCHAR(200)` | `NOT NULL`, индекс | Пән атауы |
+| `category` | `VARCHAR(100)` | `NOT NULL`, индекс | Тақырыптық санаты |
+| `credits` | `INTEGER` | `NOT NULL`, `CHECK(credits BETWEEN 1 AND 15)` | Кредит саны |
+| `description` | `TEXT` | `NOT NULL`, `DEFAULT ''` | Курстың қысқаша сипаттамасы |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Каталогқа қосылған уақыты |
 
-#### 6. `study_plan_items` — Индивидуальный учебный план
-| Поле | Тип PostgreSQL | Ключи и ограничения | Назначение |
+#### 6. `study_plan_items` — Жеке оқу жоспары
+| Өріс | PostgreSQL типі | Кілттер мен шектеулер | Мақсаты |
 | --- | --- | --- | --- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Идентификатор записи плана |
-| `student_id` | `INTEGER` | `NOT NULL`, `FK -> users(id)` (`ON DELETE CASCADE`) | Студент-владелец плана |
-| `course_id` | `INTEGER` | `NOT NULL`, `FK -> courses(id)` (`ON DELETE RESTRICT`) | Выбранная дисциплина |
-| `semester_id` | `INTEGER` | `NOT NULL`, `FK -> semesters(id)` (`ON DELETE RESTRICT`) | Выбранный семестр |
-| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Дата добавления |
-| *Ограничение* | — | `UNIQUE(student_id, course_id)` | Запрет повторного выбора одной дисциплины |
+| `id` | `SERIAL` | `PRIMARY KEY` | Жоспар жазбасының идентификаторы |
+| `student_id` | `INTEGER` | `NOT NULL`, `FK -> users(id)` (`ON DELETE CASCADE`) | Студент |
+| `course_id` | `INTEGER` | `NOT NULL`, `FK -> courses(id)` (`ON DELETE RESTRICT`) | Таңдалған пән |
+| `semester_id` | `INTEGER` | `NOT NULL`, `FK -> semesters(id)` (`ON DELETE RESTRICT`) | Таңдалған семестр |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Қосылған уақыты |
+| *Шектеу* | — | `UNIQUE(student_id, course_id)` | Бір пәнді қайта таңдауға тыйым |
 
-#### 7. `grades` — Оценки по дисциплинам учебного плана
-| Поле | Тип PostgreSQL | Ключи и ограничения | Назначение |
+#### 7. `grades` — Оқу жоспары пәндерінің бағалары
+| Өріс | PostgreSQL типі | Кілттер мен шектеулер | Мақсаты |
 | --- | --- | --- | --- |
-| `id` | `SERIAL` | `PRIMARY KEY` | Идентификатор оценки |
-| `study_plan_item_id` | `INTEGER` | `NOT NULL`, `UNIQUE`, `FK -> study_plan_items(id)` (`ON DELETE CASCADE`) | Связь 1:1 с записью учебного плана |
-| `score` | `INTEGER` | `NOT NULL`, `CHECK(score BETWEEN 0 AND 100)` | Оценка от 0 до 100 баллов |
-| `graded_by_id` | `INTEGER` | `NULL`, `FK -> users(id)` (`ON DELETE SET NULL`) | Кто выставил/изменил оценку |
-| `comment` | `VARCHAR(500)` | `NOT NULL`, `DEFAULT ''` | Комментарий преподавателя |
-| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Время последнего обновления |
+| `id` | `SERIAL` | `PRIMARY KEY` | Баға идентификаторы |
+| `study_plan_item_id` | `INTEGER` | `NOT NULL`, `UNIQUE`, `FK -> study_plan_items(id)` (`ON DELETE CASCADE`) | Жоспар жазбасымен `1:1` байланыс |
+| `score` | `INTEGER` | `NOT NULL`, `CHECK(score BETWEEN 0 AND 100)` | 0–100 шкаласындағы балл |
+| `graded_by_id` | `INTEGER` | `NULL`, `FK -> users(id)` (`ON DELETE SET NULL`) | Бағаны қойған қызметкер |
+| `comment` | `VARCHAR(500)` | `NOT NULL`, `DEFAULT ''` | Оқытушының пікірі |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | Соңғы жаңарту уақыты |
 
 ---
 
-## 3. UML- и ER-диаграммы (в формате Mermaid)
+## 3. UML және ER диаграммалары (Mermaid форматында)
 
-Все диаграммы ниже можно открыть в VS Code (с расширением *Markdown Preview Mermaid Support*), на GitHub или экспортировать в PNG/SVG через [mermaid.live](https://mermaid.live).
+Барлық диаграммалар GitHub-та тікелей бейнеленеді, ал есеп пен презентацияға қою үшін [mermaid.live](https://mermaid.live) сервисі арқылы PNG/SVG форматына экспорттауға болады.
 
-### 3.1. ER-диаграмма базы данных
+### 3.1. Деректер қорының ER-диаграммасы
 
 ```mermaid
 erDiagram
-    ROLES ||--o{ USERS : "назначается"
-    USERS ||--o{ STUDY_PLAN_ITEMS : "формирует (студент)"
-    COURSES ||--o{ STUDY_PLAN_ITEMS : "включается в план"
-    SEMESTERS ||--o{ STUDY_PLAN_ITEMS : "планируется на"
-    STUDY_PLAN_ITEMS ||--o| GRADES : "имеет оценку 0..1"
-    USERS ||--o{ GRADES : "выставляет (graded_by)"
-    USERS ||--o{ TEACHER_STUDENTS : "преподаватель (teacher_id)"
+    ROLES ||--o{ USERS : "тағайындалады"
+    USERS ||--o{ STUDY_PLAN_ITEMS : "құрастырады (студент)"
+    COURSES ||--o{ STUDY_PLAN_ITEMS : "жоспарға енгізіледі"
+    SEMESTERS ||--o{ STUDY_PLAN_ITEMS : "семестрге бекітіледі"
+    STUDY_PLAN_ITEMS ||--o| GRADES : "бағаланады 0..1"
+    USERS ||--o{ GRADES : "баға қояды (graded_by)"
+    USERS ||--o{ TEACHER_STUDENTS : "оқытушы (teacher_id)"
     USERS ||--o{ TEACHER_STUDENTS : "студент (student_id)"
 
     ROLES {
@@ -184,28 +184,28 @@ erDiagram
     }
 ```
 
-### 3.2. Use Case-диаграмма (Диаграмма прецедентов)
+### 3.2. Use Case диаграммасы (Пайдалану нұсқалары)
 
 ```mermaid
 flowchart LR
-    Guest(["Гость"])
+    Guest(["Қонақ"])
     Student(["Студент"])
-    Teacher(["Преподаватель"])
-    Admin(["Администратор"])
+    Teacher(["Оқытушы"])
+    Admin(["Әкімші"])
 
-    subgraph System["Система управления индивидуальной учебной траекторией"]
-        UC1["Регистрация (роль Студент)"]
-        UC2["Вход в систему (JWT) и выход"]
-        UC3["Просмотр и поиск в каталоге дисциплин"]
-        UC4["Добавление дисциплины в план на семестр"]
-        UC5["Удаление неоценённой дисциплины из плана"]
-        UC6["Просмотр кредитов, среднего балла, долгов и графика"]
-        UC7["Получение рекомендаций дисциплин"]
-        UC8["Просмотр закреплённых студентов и их планов"]
-        UC9["Выставление и изменение оценок (0-100)"]
-        UC10["Управление пользователями и ролями"]
-        UC11["Закрепление студентов за преподавателями"]
-        UC12["Добавление дисциплин и загрузка демо-набора"]
+    subgraph System["Студенттің жеке оқу траекториясын басқару жүйесі"]
+        UC1["Тіркелу (Студент рөлі)"]
+        UC2["Жүйеге кіру (JWT) және шығу"]
+        UC3["Пәндер каталогын қарау және іздеу"]
+        UC4["Пәнді таңдалған семестр жоспарына қосу"]
+        UC5["Бағаланбаған пәнді жоспардан өшіру"]
+        UC6["Кредиттер, орташа балл, қарыздар және графикті көру"]
+        UC7["Пән ұсыныстарын алу"]
+        UC8["Бекітілген студенттер мен олардың жоспарын қарау"]
+        UC9["Баға қою және өзгерту (0-100)"]
+        UC10["Пайдаланушылар мен рөлдерді басқару"]
+        UC11["Студенттерді оқытушыларға бекіту"]
+        UC12["Пән қосу және демо-каталогты жүктеу"]
     end
 
     Guest --> UC1
@@ -231,30 +231,30 @@ flowchart LR
     Admin --> UC12
 ```
 
-### 3.3. Activity-диаграмма (Сценарий формирования плана, оценивания и рекомендаций)
+### 3.3. Activity диаграммасы (Оқу жоспарын құру, бағалау және ұсыныс беру)
 
 ```mermaid
 flowchart TD
-    Start(["Начало"]) --> Auth["Студент регистрируется и входит в портал"]
-    Auth --> Search["Поиск дисциплины в каталоге"]
-    Search --> Select["Выбор дисциплины и семестра"]
-    Select --> DupCheck{"Дисциплина уже есть в плане?"}
-    DupCheck -- "Да" --> DupErr["Показать ошибку: повторное добавление запрещено"]
+    Start(["Бастау"]) --> Auth["Студент тіркеліп, порталға кіреді"]
+    Auth --> Search["Каталогтан пән іздеу"]
+    Search --> Select["Пән мен семестрді таңдау"]
+    Select --> DupCheck{"Пән жоспарда бұрыннан бар ма?"}
+    DupCheck -- "Иә" --> DupErr["Қате көрсету: қайта қосуға болмайды"]
     DupErr --> Search
-    DupCheck -- "Нет" --> SavePlan["Сохранить запись в study_plan_items"]
-    SavePlan --> WaitGrade["Статус: Запланировано (можно удалить)"]
-    WaitGrade --> TeacherAction["Закреплённый преподаватель или админ выставляет оценку (0-100)"]
-    TeacherAction --> LockDel["Запись блокируется от удаления студентом"]
-    LockDel --> Threshold{"Оценка >= 50?"}
-    Threshold -- "Да" --> Passed["Статус: Зачтено; кредиты добавлены в Полученные"]
-    Threshold -- "Нет" --> Debt["Статус: Академическая задолженность; кредиты не засчитаны"]
-    Passed --> RecCalc["Пересчёт среднего балла, графика и рекомендаций"]
-    Debt --> RecDebt["Модуль рекомендаций выводит долг с высоким приоритетом"]
-    RecCalc --> End(["Конец"])
+    DupCheck -- "Жоқ" --> SavePlan["study_plan_items кестесіне сақтау"]
+    SavePlan --> WaitGrade["Күйі: Жоспарланған (өшіруге болады)"]
+    WaitGrade --> TeacherAction["Бекітілген оқытушы немесе әкімші баға қояды (0-100)"]
+    TeacherAction --> LockDel["Студенттің өшіру мүмкіндігі бұғатталады"]
+    LockDel --> Threshold{"Баға >= 50 ме?"}
+    Threshold -- "Иә" --> Passed["Күйі: Игерілді; кредиттер есептеледі"]
+    Threshold -- "Жоқ" --> Debt["Күйі: Академиялық қарыз; кредиттер қосылмайды"]
+    Passed --> RecCalc["Орташа балл, график және ұсыныстарды жаңарту"]
+    Debt --> RecDebt["Ұсыныс модулі қарызды бірінші кезекте көрсетеді"]
+    RecCalc --> End(["Аяқтау"])
     RecDebt --> End
 ```
 
-### 3.4. Class-диаграмма (Доменная модель и сервисы)
+### 3.4. Class диаграммасы (Домендік модельдер және сервистер)
 
 ```mermaid
 classDiagram
@@ -333,29 +333,29 @@ classDiagram
     StudyPlanItem "1" --> "0..1" Grade
     User "1" --> "*" TeacherStudent : teacher
     User "1" --> "*" TeacherStudent : student
-    AnalyticsService ..> StudyPlanItem : анализирует
-    RecommendationService ..> StudyPlanItem : анализирует
-    RecommendationService ..> Course : подбирает
+    AnalyticsService ..> StudyPlanItem : талдайды
+    RecommendationService ..> StudyPlanItem : талдайды
+    RecommendationService ..> Course : іріктейді
 ```
 
-### 3.5. Component-диаграмма (Компоненты приложения)
+### 3.5. Component диаграммасы (Қосымша компоненттері)
 
 ```mermaid
 flowchart TB
-    subgraph Client["Браузер пользователя (Desktop / Mobile)"]
+    subgraph Client["Пайдаланушы браузері (ПК / Смартфон)"]
         UI["HTML5 + CSS3 + Vanilla JS SPA"]
-        Chart["SVG-компонент графика успеваемости (chart.js)"]
-        ApiJs["HTTP-клиент API с JWT (api.js)"]
+        Chart["Интерактивті SVG үлгерім графигі (chart.js)"]
+        ApiJs["JWT қолдайтын API клиенті (api.js)"]
         UI --> Chart
         UI --> ApiJs
     end
 
-    subgraph Backend["Контейнер web (Python 3.12 + FastAPI + Uvicorn)"]
-        Routers["API-маршруты: auth, courses, study_plan, grades, analytics, users"]
-        AuthDeps["Зависимости JWT и RBAC (deps.py)"]
-        Services["Сервисы: analytics.py, recommendations.py, seed.py"]
+    subgraph Backend["web контейнері (Python 3.12 + FastAPI + Uvicorn)"]
+        Routers["API бағыттары: auth, courses, study_plan, grades, analytics, users"]
+        AuthDeps["JWT және RBAC тексеру (deps.py)"]
+        Services["Сервистер: analytics.py, recommendations.py, seed.py"]
         ORM["SQLAlchemy 2.0 ORM (models.py)"]
-        Static["Статические файлы (/static)"]
+        Static["Статикалық файлдар (/static)"]
 
         Routers --> AuthDeps
         Routers --> Services
@@ -363,34 +363,34 @@ flowchart TB
         Services --> ORM
     end
 
-    subgraph DB["Контейнер db (PostgreSQL 16)"]
-        PG[("База данных trajectory_db")]
+    subgraph DB["db контейнері (PostgreSQL 16)"]
+        PG[("trajectory_db деректер қоры")]
         Vol[("Docker Volume: postgres_data")]
         PG --- Vol
     end
 
-    ApiJs -- "REST JSON / HTTPS(HTTP)" --> Routers
-    UI -- "GET / и /static/*" --> Static
+    ApiJs -- "REST JSON / HTTP" --> Routers
+    UI -- "GET / және /static/*" --> Static
     ORM -- "TCP 5432 (psycopg2)" --> PG
 ```
 
-### 3.6. Deployment-диаграмма (Развёртывание в Docker)
+### 3.6. Deployment диаграммасы (Орналастыру схемасы)
 
 ```mermaid
 flowchart LR
-    subgraph Host["Рабочая станция разработчика (macOS / Linux / Windows) + Docker Desktop"]
+    subgraph Host["Әзірлеуші компьютері (macOS / Linux / Windows) + Docker Desktop"]
         Browser["Браузер / Postman\nhttp://localhost:8000"]
 
-        subgraph DockerNet["Внутренняя сеть Docker Compose"]
-            WebC["Контейнер trajectory_web\nОбраз: python:3.12-slim\nUvicorn :8000"]
-            DbC["Контейнер trajectory_postgres\nОбраз: postgres:16-alpine\nPostgreSQL :5432"]
+        subgraph DockerNet["Docker Compose ішкі желісі"]
+            WebC["trajectory_web контейнері\npython:3.12-slim · Uvicorn :8000"]
+            DbC["trajectory_postgres контейнері\npostgres:16-alpine · PostgreSQL :5432"]
         end
 
-        Volume[("Локальный Docker Volume\npostgres_data")]
+        Volume[("Тұрақты Docker Volume\npostgres_data")]
     end
 
-    subgraph GitHub["GitHub Cloud"]
-        Repo["Репозиторий Git"]
+    subgraph GitHub["GitHub бұлты"]
+        Repo["Git репозиторийі"]
         Actions["GitHub Actions Runner\nruff + pytest + postgres:16-alpine"]
         Repo --> Actions
     end

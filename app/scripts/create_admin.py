@@ -3,7 +3,7 @@
 Пример запуска в Docker:
     docker compose exec web python -m app.scripts.create_admin \
         --email admin@university.edu \
-        --name "Иван Петров" \
+        --name "Нурлан Омаров" \
         --password "SecurePassword123!"
 """
 
